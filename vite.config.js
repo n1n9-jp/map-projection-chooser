@@ -1,4 +1,5 @@
 export default {
   root: '.',
-  build: { outDir: 'dist' }
+  base: '/map-projection-chooser/',
+  build: { outDir: 'docs' }
 }
