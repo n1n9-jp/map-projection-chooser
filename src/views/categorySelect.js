@@ -44,6 +44,20 @@ export function renderCategorySelect(container, categories, worldGeoJSON, onSele
     desc.textContent = cat.description;
     card.appendChild(desc);
 
+    if (cat.examples) {
+      const hoverDesc = document.createElement('div');
+      hoverDesc.className = 'card-hover-description';
+      const ul = document.createElement('ul');
+      ul.className = 'card-examples';
+      cat.examples.forEach((ex) => {
+        const li = document.createElement('li');
+        li.textContent = ex;
+        ul.appendChild(li);
+      });
+      hoverDesc.appendChild(ul);
+      card.appendChild(hoverDesc);
+    }
+
     grid.appendChild(card);
 
     // Render thumbnail
