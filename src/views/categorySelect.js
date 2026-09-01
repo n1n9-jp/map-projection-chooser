@@ -1,6 +1,8 @@
 import { renderMap } from '../rendering/mapRenderer.js';
+import { representativeOf } from '../data/projections.js';
+import { createPropertyBadges } from '../ui/controls.js';
 
-export function renderCategorySelect(container, categories, worldGeoJSON, onSelect) {
+export function renderCategorySelect(container, categories, worldGeoJSON, { onSelect, onCompare }) {
   const wrapper = document.createElement('div');
   wrapper.className = 'view category-view fade-in';
 
@@ -9,24 +11,24 @@ export function renderCategorySelect(container, categories, worldGeoJSON, onSele
   title.textContent = 'どんな地図を探していますか？';
   wrapper.appendChild(title);
 
+  const lead = document.createElement('p');
+  lead.className = 'view-subtitle';
+  lead.textContent = '角度・面積・距離を、同時に正しくすることはできません。いちばん大事にしたい性質から選んでください。';
+  wrapper.appendChild(lead);
+
   const grid = document.createElement('div');
   grid.className = 'card-grid category-grid';
   wrapper.appendChild(grid);
 
-  // Representative projection for each category thumbnail
-  const representatives = {
-    conformal: categories[0].projections[0],
-    'equal-area': categories[1].projections[0],
-    equidistant: categories[2].projections[0],
-  };
-
   categories.forEach((cat, index) => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'card';
-    card.style.animationDelay = `${index * 0.1}s`;
+    card.style.animationDelay = `${index * 40}ms`;
 
     const canvas = document.createElement('canvas');
     canvas.className = 'card-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
     card.appendChild(canvas);
 
     const label = document.createElement('div');
@@ -44,9 +46,9 @@ export function renderCategorySelect(container, categories, worldGeoJSON, onSele
     desc.textContent = cat.description;
     card.appendChild(desc);
 
+    card.appendChild(createPropertyBadges(cat.properties));
+
     if (cat.examples) {
-      const hoverDesc = document.createElement('div');
-      hoverDesc.className = 'card-hover-description';
       const ul = document.createElement('ul');
       ul.className = 'card-examples';
       cat.examples.forEach((ex) => {
@@ -54,21 +56,31 @@ export function renderCategorySelect(container, categories, worldGeoJSON, onSele
         li.textContent = ex;
         ul.appendChild(li);
       });
-      hoverDesc.appendChild(ul);
-      card.appendChild(hoverDesc);
+      card.appendChild(ul);
     }
 
     grid.appendChild(card);
 
-    // Render thumbnail
-    const rep = representatives[cat.id];
+    const rep = representativeOf(cat);
     requestAnimationFrame(() => {
-      renderMap(canvas, rep.factory, worldGeoJSON, { width: 200, height: 200 });
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.max(160, Math.round(rect.width || 200));
+      renderMap(canvas, rep, worldGeoJSON, {
+        width: size,
+        height: Math.round(size * 0.72),
+        graticule: true,
+      });
     });
 
     card.addEventListener('click', () => onSelect(cat));
   });
 
-  container.innerHTML = '';
-  container.appendChild(wrapper);
+  const compareLink = document.createElement('button');
+  compareLink.type = 'button';
+  compareLink.className = 'text-action';
+  compareLink.textContent = 'メルカトルとイコールアースを比べる';
+  compareLink.addEventListener('click', () => onCompare('mercator', 'equal-earth'));
+  wrapper.appendChild(compareLink);
+
+  container.replaceChildren(wrapper);
 }

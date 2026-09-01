@@ -1,17 +1,12 @@
 import { renderMap } from '../rendering/mapRenderer.js';
+import { createBackButton, createPropertyBadges } from '../ui/controls.js';
 
-export function renderProjectionSelect(container, category, worldGeoJSON, onSelect, onBack) {
+export function renderProjectionSelect(container, category, worldGeoJSON, { onSelect, onBack, onCompare }) {
   const wrapper = document.createElement('div');
   wrapper.className = 'view projection-view fade-in';
 
-  // Back button
-  const backBtn = document.createElement('button');
-  backBtn.className = 'back-button';
-  backBtn.innerHTML = '← 戻る';
-  backBtn.addEventListener('click', onBack);
-  wrapper.appendChild(backBtn);
+  wrapper.appendChild(createBackButton('用途を選ぶ', onBack));
 
-  // Category heading
   const heading = document.createElement('h1');
   heading.className = 'view-title';
   heading.innerHTML = `<span class="heading-label">${category.label}</span> <span class="heading-subtitle">${category.subtitle}</span>`;
@@ -19,21 +14,22 @@ export function renderProjectionSelect(container, category, worldGeoJSON, onSele
 
   const subheading = document.createElement('p');
   subheading.className = 'view-subtitle';
-  subheading.textContent = '投影法を選択してください';
+  subheading.textContent = category.description;
   wrapper.appendChild(subheading);
 
-  // Card grid
   const grid = document.createElement('div');
   grid.className = 'card-grid projection-grid';
   wrapper.appendChild(grid);
 
   category.projections.forEach((proj, index) => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'card';
-    card.style.animationDelay = `${index * 0.08}s`;
+    card.style.animationDelay = `${index * 40}ms`;
 
     const canvas = document.createElement('canvas');
     canvas.className = 'card-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
     card.appendChild(canvas);
 
     const label = document.createElement('div');
@@ -46,40 +42,46 @@ export function renderProjectionSelect(container, category, worldGeoJSON, onSele
     subtitle.textContent = proj.subtitle;
     card.appendChild(subtitle);
 
+    card.appendChild(createPropertyBadges(proj.properties, proj.scale));
+
     if (proj.description) {
-      const desc = document.createElement('div');
-      desc.className = 'card-hover-description';
+      const desc = document.createElement('p');
+      desc.className = 'card-description';
       desc.textContent = proj.description;
       card.appendChild(desc);
     }
 
     grid.appendChild(card);
 
-    // Render thumbnail
     requestAnimationFrame(() => {
-      renderMap(canvas, proj.factory, worldGeoJSON, {
-        width: 200,
-        height: 200,
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.max(160, Math.round(rect.width || 200));
+      renderMap(canvas, proj, worldGeoJSON, {
+        width: size,
+        height: Math.round(size * 0.72),
         graticule: true,
-        graticuleColor: 'rgba(255,255,255,0.12)',
       });
     });
 
     card.addEventListener('click', () => onSelect(proj));
   });
 
-  container.innerHTML = '';
-  container.appendChild(wrapper);
+  if (category.projections.length >= 2) {
+    const compareLink = document.createElement('button');
+    compareLink.type = 'button';
+    compareLink.className = 'text-action';
+    compareLink.textContent = 'この分類の図法を並べて比べる';
+    compareLink.addEventListener('click', () => {
+      onCompare(category.projections[0].id, category.projections[1].id);
+    });
+    wrapper.appendChild(compareLink);
+  }
 
-  // Keyboard: Escape to go back
+  container.replaceChildren(wrapper);
+
   const onKeydown = (e) => {
-    if (e.key === 'Escape') {
-      document.removeEventListener('keydown', onKeydown);
-      onBack();
-    }
+    if (e.key === 'Escape') onBack();
   };
   document.addEventListener('keydown', onKeydown);
-
-  // Store cleanup ref
   wrapper._cleanup = () => document.removeEventListener('keydown', onKeydown);
 }
